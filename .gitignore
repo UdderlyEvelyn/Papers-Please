@@ -1,0 +1,5 @@
+# Build output and stamps (machine-local by design)
+build/
+*.flag
+.dos-fingerprint
+.build-fingerprint
