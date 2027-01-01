@@ -206,6 +206,51 @@ pp_require() {
     pp_gate_end
 }
 
+# --- recorded-items stamps --------------------------------------------------
+# Some gates cannot declare a consumer artifact's inputs themselves
+# (a generic stage/run wrapper stages many differently-built
+# executables).  Recorded-items stamps let the BUILDER record the
+# item list next to the stamp fingerprint; the gate then recomputes
+# the fingerprint over the recorded list.  The list is data, not
+# trust: it names the files the builder claims went in, and editing
+# any of them after the build changes the fingerprint and fails the
+# check.  A builder that records the wrong list only narrows its own
+# coverage.  Convention: INPUTSFILE sits next to STAMPFILE and holds
+# one item spec per line, exactly as passed to the fingerprint.
+#
+# Usage: pp_stamp_write_recorded STAMPFILE INPUTSFILE ROOT ITEM...
+pp_stamp_write_recorded() {
+    local stamp="$1"
+    local inputs="$2"
+    local root="$3"
+    shift 3
+    pp_stamp_write "$stamp" "$root" "$@" || return 1
+    mkdir -p "$(dirname "$inputs")"
+    printf '%s\n' "$@" > "$inputs.tmp.$$" || return 1
+    mv -f "$inputs.tmp.$$" "$inputs"
+}
+
+# One-shot recorded check: recompute over the recorded items.
+# Missing inputs file = no recorded items = fingerprint cannot
+# match = stale (PP_ALLOW_STALE downgrades as usual).
+# Usage: pp_require_recorded LABEL STAMPFILE INPUTSFILE ROOT HINT [ARTIFACT...]
+pp_require_recorded() {
+    local label="$1"
+    local stamp="$2"
+    local inputs="$3"
+    local root="$4"
+    local hint="$5"
+    shift 5
+    local -a items=()
+    local line=""
+    if [[ -f "$inputs" ]]; then
+        while IFS= read -r line || [[ -n "$line" ]]; do
+            [[ -n "$line" ]] && items+=("$line")
+        done < "$inputs"
+    fi
+    pp_require "$label" "$stamp" "$root" "$hint" "$@" -- "${items[@]}"
+}
+
 # --- build-mode stamps -----------------------------------------------------
 # Some build systems do not track command-line macro/flag changes
 # (Free9x's wmake only tracks source timestamps): switching modes

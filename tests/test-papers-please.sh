@@ -166,6 +166,27 @@ check "CLI check allow-stale passes" \
 check_not "CLI unknown command exits 2" "$CLI" frobnicate
 printf 'one\n' > "$P/src/a.txt"
 
+# --- recorded-items stamps ---------------------------------------------------
+RSTAMP="$P/build/.recorded-stamp"
+RINPUTS="$P/build/.recorded-inputs"
+printf 'recorded-artifact\n' > "$P/build/recorded.bin"
+check "recorded stamp+inputs written" \
+    bash -c "source '$ROOT/lib/papers-please.sh'; pp_stamp_write_recorded '$RSTAMP' '$RINPUTS' '$P' dir:src file:tools/build.sh >/dev/null && test -f '$RSTAMP' && test -f '$RINPUTS'"
+check "recorded check passes fresh" \
+    pp_require_recorded widget "$RSTAMP" "$RINPUTS" "$P" "./tools/build.sh" "$P/build/recorded.bin"
+printf 'recorded-edit\n' >> "$P/src/a.txt"
+check_not "recorded check refuses after recorded-input edit" \
+    pp_require_recorded widget "$RSTAMP" "$RINPUTS" "$P" "./tools/build.sh" "$P/build/recorded.bin"
+check "recorded check allow-stale downgrades" \
+    env PP_ALLOW_STALE=1 bash -c "source '$ROOT/lib/papers-please.sh'; pp_require_recorded widget '$RSTAMP' '$RINPUTS' '$P' './tools/build.sh' '$P/build/recorded.bin'"
+printf 'one\n' > "$P/src/a.txt"
+check_not "recorded check refuses with inputs file missing" \
+    bash -c "source '$ROOT/lib/papers-please.sh'; pp_require_recorded widget '$RSTAMP' '$P/build/no-inputs' '$P' './tools/build.sh' '$P/build/recorded.bin'"
+check_not "recorded check refuses when artifact missing" \
+    bash -c "source '$ROOT/lib/papers-please.sh'; rm -f '$P/build/recorded.bin'; pp_require_recorded widget '$RSTAMP' '$RINPUTS' '$P' './tools/build.sh' '$P/build/recorded.bin'"
+check "invalidated recorded stamp refuses" \
+    bash -c "source '$ROOT/lib/papers-please.sh'; printf 'recorded-artifact\n' > '$P/build/recorded.bin'; pp_stamp_invalidate '$RSTAMP'; ! pp_require_recorded widget '$RSTAMP' '$RINPUTS' '$P' './tools/build.sh' '$P/build/recorded.bin'"
+
 # --- demo ----------------------------------------------------------------------------
 check "examples/demo.sh passes" "$ROOT/examples/demo.sh"
 

@@ -34,6 +34,15 @@ changes (command-line macros, feature toggles): `pp_mode_stamp_changed`
 detects mode flips so the caller can discard stale objects instead
 of silently reusing the old binary.
 
+Plus **recorded-items stamps** for gates that cannot declare a
+consumer artifact's inputs themselves (generic stage/run wrappers
+staging many differently-built executables): `pp_stamp_write_recorded
+stamp inputs root items...` records the item list next to the
+fingerprint, and `pp_require_recorded label stamp inputs root hint
+[artifacts...]` recomputes over the recorded list. The list is
+data, not trust — editing any recorded input after the build
+changes the fingerprint and fails the check.
+
 ## Quick start (bash)
 
 ```sh
